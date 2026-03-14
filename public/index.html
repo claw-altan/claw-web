@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claw 🐾</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    /* Auth Screen */
+    #auth-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      gap: 20px;
+    }
+    #auth-screen h1 { font-size: 3rem; }
+    #auth-screen p { color: #888; margin-bottom: 20px; }
+    .auth-form {
+      background: #1a1a1a;
+      padding: 30px;
+      border-radius: 12px;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .auth-form input {
+      padding: 12px;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background: #0a0a0a;
+      color: #fff;
+      font-size: 1rem;
+    }
+    .auth-form input:focus { outline: none; border-color: #4a9eff; }
+    .auth-form button {
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #4a9eff;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .auth-form button:hover { background: #3a8eef; }
+    .auth-toggle { color: #4a9eff; cursor: pointer; text-align: center; font-size: 0.9rem; }
+    .auth-toggle:hover { text-decoration: underline; }
+    .error { color: #ff4444; font-size: 0.85rem; text-align: center; }
+    
+    /* Chat Screen */
+    #chat-screen { display: none; flex-direction: column; height: 100vh; }
+    .chat-header {
+      padding: 15px 20px;
+      background: #1a1a1a;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chat-header h2 { font-size: 1.2rem; }
+    .chat-header button {
+      padding: 6px 12px;
+      border: 1px solid #333;
+      border-radius: 6px;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+    }
+    .chat-header button:hover { background: #333; color: #fff; }
+    
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .message {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .message.user {
+      align-self: flex-end;
+      background: #4a9eff;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .message.bot {
+      align-self: flex-start;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-bottom-left-radius: 4px;
+    }
+    .message.typing { color: #888; font-style: italic; }
+    
+    .chat-input {
+      padding: 15px 20px;
+      background: #1a1a1a;
+      border-top: 1px solid #333;
+      display: flex;
+      gap: 10px;
+    }
+    .chat-input textarea {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background: #0a0a0a;
+      color: #fff;
+      font-size: 1rem;
+      resize: none;
+      height: 50px;
+      font-family: inherit;
+    }
+    .chat-input textarea:focus { outline: none; border-color: #4a9eff; }
+    .chat-input button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #4a9eff;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .chat-input button:hover { background: #3a8eef; }
+    .chat-input button:disabled { background: #333; cursor: not-allowed; }
+    
+    @media (max-width: 600px) {
+      .message { max-width: 90%; }
+      .auth-form { width: 90%; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Screen -->
+  <div id="auth-screen">
+    <h1>🐾 Claw</h1>
+    <p>Your personal AI assistant</p>
+    <div class="auth-form">
+      <input type="text" id="username" placeholder="Username" autocomplete="username">
+      <input type="password" id="password" placeholder="Password" autocomplete="current-password">
+      <button id="auth-btn" onclick="login()">Sign In</button>
+      <div class="auth-toggle" onclick="toggleAuth()">
+        <span id="auth-toggle-text">No account? Register</span>
+      </div>
+      <div class="error" id="auth-error"></div>
+    </div>
+  </div>
+
+  <!-- Chat Screen -->
+  <div id="chat-screen">
+    <div class="chat-header">
+      <h2>🐾 Claw</h2>
+      <button onclick="logout()">Sign Out</button>
+    </div>
+    <div class="chat-messages" id="messages">
+      <div class="message bot">Hey! I'm Claw 🐾 What can I help you with?</div>
+    </div>
+    <div class="chat-input">
+      <textarea id="msg-input" placeholder="Type a message..." onkeydown="handleKey(event)"></textarea>
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('claw_token');
+    let isRegister = false;
+
+    // Check existing auth
+    if (token) {
+      showChat();
+    }
+
+    function toggleAuth() {
+      isRegister = !isRegister;
+      document.getElementById('auth-btn').textContent = isRegister ? 'Register' : 'Sign In';
+      document.getElementById('auth-toggle-text').textContent = isRegister 
+        ? 'Already have an account? Sign in' 
+        : 'No account? Register';
+      document.getElementById('auth-error').textContent = '';
+    }
+
+    async function login() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('auth-error');
+      
+      if (!username || !password) {
+        errorEl.textContent = 'Please fill in all fields';
+        return;
+      }
+
+      try {
+        const endpoint = isRegister ? '/api/register' : '/api/login';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        
+        const data = await res.json();
+        if (!res.ok) {
+          errorEl.textContent = data.error;
+          return;
+        }
+
+        token = data.token;
+        localStorage.setItem('claw_token', token);
+        showChat();
+      } catch (err) {
+        errorEl.textContent = 'Connection error';
+      }
+    }
+
+    function showChat() {
+      document.getElementById('auth-screen').style.display = 'none';
+      document.getElementById('chat-screen').style.display = 'flex';
+      document.getElementById('msg-input').focus();
+    }
+
+    function logout() {
+      token = null;
+      localStorage.removeItem('claw_token');
+      document.getElementById('chat-screen').style.display = 'none';
+      document.getElementById('auth-screen').style.display = 'flex';
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('msg-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      const messagesEl = document.getElementById('messages');
+      const sendBtn = document.getElementById('send-btn');
+      
+      // Add user message
+      addMessage(msg, 'user');
+      input.value = '';
+      sendBtn.disabled = true;
+
+      // Add typing indicator
+      const typingEl = document.createElement('div');
+      typingEl.className = 'message bot typing';
+      typingEl.textContent = 'Thinking...';
+      messagesEl.appendChild(typingEl);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ message: msg })
+        });
+
+        const data = await res.json();
+        typingEl.remove();
+        
+        if (!res.ok) {
+          addMessage('Error: ' + (data.error || 'Something went wrong'), 'bot');
+        } else {
+          addMessage(data.reply, 'bot');
+        }
+      } catch (err) {
+        typingEl.remove();
+        addMessage('Connection error. Is the server running?', 'bot');
+      }
+
+      sendBtn.disabled = false;
+      input.focus();
+    }
+
+    function addMessage(text, type) {
+      const messagesEl = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = `message ${type}`;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  </script>
+</body>
+</html>
